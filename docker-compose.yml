@@ -1,0 +1,180 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: grype-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: grype_scanner
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - grype-network
+
+  # Redis for Celery
+  redis:
+    image: redis:7-alpine
+    container_name: grype-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - grype-network
+
+  # Elasticsearch (Optional - for analytics)
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.7.1
+    container_name: grype-elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    healthcheck:
+      test: curl -f http://localhost:9200/_cluster/health || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - grype-network
+
+  # Kibana (Optional - for analytics visualization)
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.7.1
+    container_name: grype-kibana
+    restart: unless-stopped
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: curl -f http://localhost:5601/api/status || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - grype-network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: grype-backend
+    restart: unless-stopped
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017
+      - DB_NAME=grype_scanner
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-changeme}
+      - CORS_ORIGINS=*
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - ES_INDEX=vuln_scan_results
+      - WORK_DIR=/data/work
+      - TAR_PATHS=/var/lib/rpm /etc/os-release /usr/lib/os-release
+      - RETENTION_DAYS=30
+    volumes:
+      - scan_data:/data
+      - ./backend:/app
+    ports:
+      - "8001:8001"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: curl -f http://localhost:8001/api/health || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - grype-network
+
+  # Celery Worker (for async scanning)
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: grype-celery-worker
+    restart: unless-stopped
+    command: celery -A worker.celery_app worker --loglevel=INFO
+    environment:
+      - MONGO_URL=mongodb://mongodb:27017
+      - DB_NAME=grype_scanner
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - ES_INDEX=vuln_scan_results
+      - WORK_DIR=/data/work
+      - TAR_PATHS=/var/lib/rpm /etc/os-release /usr/lib/os-release
+      - RETENTION_DAYS=30
+    volumes:
+      - scan_data:/data
+      - ./backend:/app
+    depends_on:
+      - mongodb
+      - redis
+      - backend
+    networks:
+      - grype-network
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - REACT_APP_BACKEND_URL=${REACT_APP_BACKEND_URL:-http://localhost:8001}
+    container_name: grype-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:80/health || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - grype-network
+
+volumes:
+  mongodb_data:
+    driver: local
+  mongodb_config:
+    driver: local
+  elasticsearch_data:
+    driver: local
+  scan_data:
+    driver: local
+
+networks:
+  grype-network:
+    driver: bridge
