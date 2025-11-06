@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card glass">
+  <h2>New Multi‑Server Scan</h2>
+  <form method="post" action="{{ url_for('views.start_task') }}">
+    <div class="row">
+      <div class="col">
+        <label>Task Prefix</label>
+        <input name="prefix" value="scan_{{ ts }}">
+      </div>
+      <div class="col">
+        <label>Examples</label>
+        <div class="note">CSV per line:<br>10.0.0.11,root,Password1[,SudoPass]<br>or JSON array</div>
+      </div>
+    </div>
+    <label>Targets</label>
+    <textarea name="targets" rows="10" placeholder="10.0.0.11,root,password&#10;10.0.0.12,root,password,diff-sudo"></textarea>
+    <button class="btn" type="submit">Start Scan</button>
+  </form>
+</div>
+{% endblock %}

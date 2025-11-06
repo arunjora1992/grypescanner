@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card glass">
+  <div class="row between">
+    <div>
+      <h2>Task {{ task.id[:10] }}</h2>
+      <div class="note">Created: {{ task.created_at_h }} • Status: {{ task.status }}</div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
+      <h3>Live Log</h3>
+      <pre class="log" id="log"></pre>
+    </div>
+    <div class="col">
+      <h3>Severity % (All Hosts)</h3>
+      <canvas id="sevChart"></canvas>
+      <div class="note">Updates when the task finishes.</div>
+    </div>
+  </div>
+</div>
+
+<div class="card glass">
+  <h3>Per‑Host Outputs</h3>
+  <table class="table table-fixed" id="hostsTable">
+    <thead><tr><th style="width:28%">Host</th><th style="width:22%">Status</th><th style="width:20%">CSV</th><th style="width:30%">Severities</th></tr></thead>
+    <tbody id="hostsBody">
+      {% for r in meta.get('results', []) %}
+      <tr>
+        <td>{{ r['host'] }}</td>
+        <td>{{ 'OK' if r.get('ok') else ('ERR: ' + (r.get('error') or '')) }}</td>
+        <td>{% if r.get('ok') %}<a class="btn secondary" href="{{ url_for('views.download_any', relpath=r['csv']) }}">CSV</a>{% endif %}</td>
+        <td>
+          {% if r.get('ok') %}
+            {% set s = r.get('severity', {}) %}
+            {% for k in ['Critical','High','Medium','Low','Negligible','Unknown'] %}
+              <span class="sev {{k}}">{{k[0]}}</span> {{ s.get(k,0) }}&nbsp;
+            {% endfor %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card glass">
+  <h3>Vulnerabilities (All Hosts)</h3>
+  <div class="table-wrapper">
+    <table class="table wide" id="vulnTable">
+      <thead>
+        <tr>
+          <th>Host</th><th>Severity</th><th>Package</th><th>Version</th><th>Fix Version</th><th>CVE</th><th>Published</th>
+        </tr>
+      </thead>
+      <tbody id="vulnBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const taskId = {{ task['id']|tojson }};
+let lastTs = 0;
+const logEl = document.getElementById('log');
+
+function poll() {
+  fetch(`/api/task/${taskId}/events?since=${lastTs}`)
+    .then(r=>r.json())
+    .then(j=>{
+      (j.events||[]).forEach(e=>{
+         lastTs = Math.max(lastTs, e.ts);
+         logEl.textContent += `[${e.level}] ${e.message}\n`;
+         logEl.scrollTop = logEl.scrollHeight;
+         if(e.level === 'SCAN_COMPLETE'){ refreshMeta(); loadVulns(); }
+      });
+      setTimeout(poll, 2000);
+    }).catch(()=> setTimeout(poll, 4000));
+}
+poll();
+
+let chart;
+function refreshMeta(){
+  fetch(`/api/task/${taskId}/meta`).then(r=>r.json()).then(meta=>{
+    const body = document.getElementById('hostsBody');
+    body.innerHTML = '';
+    (meta.results||[]).forEach(r=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${r.host||''}</td>
+        <td>${r.ok ? 'OK' : ('ERR: ' + (r.error||''))}</td>
+        <td>${r.ok ? '<a class="btn secondary" href="/download/any/'+r.csv+'">CSV</a>' : ''}</td>
+        <td>${r.ok ? sevBadges(r.severity||{}) : ''}</td>`;
+      body.appendChild(tr);
+    });
+    const totals = meta.severity_total || {};
+    const labels = ['Critical','High','Medium','Low','Negligible','Unknown'];
+    const counts = labels.map(k=> totals[k]||0);
+    const total = counts.reduce((a,b)=>a+b,0);
+    const pct = total>0 ? counts.map(c=> Math.round((c*100/total)*10)/10) : counts.map(_=>0);
+    const ctx = document.getElementById('sevChart').getContext('2d');
+    if(chart) chart.destroy();
+    chart = new Chart(ctx, {type:'pie', data:{labels:labels, datasets:[{data:pct}]}, options:{plugins:{legend:{position:'bottom'}},responsive:true}});
+  });
+}
+refreshMeta();
+
+function loadVulns(){
+  fetch(`/api/task/${taskId}/vulns`).then(r=>r.json()).then(data=>{
+    const body = document.getElementById('vulnBody');
+    body.innerHTML = '';
+    (data.rows||[]).forEach(v=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${v.host||''}</td>
+        <td><span class="sev ${v.severity||'Unknown'}">${(v.severity||'U')[0]}</span> ${v.severity||''}</td>
+        <td>${v.package||''}</td>
+        <td>${v.version||''}</td>
+        <td>${v.fix_version||''}</td>
+        <td>${v.cve||''}</td>
+        <td>${v.published||''}</td>`;
+      body.appendChild(tr);
+    });
+  });
+}
+loadVulns();
+
+function sevBadges(obj){
+  const order = ['Critical','High','Medium','Low','Negligible','Unknown'];
+  return order.map(k=>`<span class="sev ${k}">${k[0]}</span> ${obj[k]||0}&nbsp;`).join('');
+}
+</script>
+{% endblock %}

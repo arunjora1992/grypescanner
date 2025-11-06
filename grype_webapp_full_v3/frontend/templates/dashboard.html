@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card glass">
+  <div class="row between">
+    <h2>Recent Tasks</h2>
+    <a class="btn" href="{{ url_for('views.new_task') }}">+ New Scan</a>
+  </div>
+  <table class="table table-fixed">
+    <thead><tr><th style="width:22%">ID</th><th style="width:24%">Created</th><th style="width:18%">Status</th><th style="width:18%">Targets</th><th style="width:18%" class="right">Actions</th></tr></thead>
+    <tbody>
+      {% for t in tasks %}
+      <tr>
+        <td><span class="badge">{{ t.id[:10] }}</span></td>
+        <td class="muted">{{ t.created_at_h }}</td>
+        <td>{{ t.status }}</td>
+        <td class="muted">{{ t.target_count }} host(s)</td>
+        <td class="right"><a class="btn secondary" href="{{ url_for('views.task_detail', task_id=t.id) }}">Open</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="note">Entries older than 30 days are auto-deleted.</div>
+</div>
+{% endblock %}

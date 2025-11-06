@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-sidebar-collapsed="false">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title or 'Grype Central' }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body style="--bg: {{ (settings.bg_color if settings else '#0b1220') }}">
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      {% if settings and settings.logo_path %}
+        <img class="logo" src="{{ url_for('static', filename='uploads/' + settings.logo_path.split('/')[-1]) }}" alt="logo">
+      {% else %}
+        <div class="logo-placeholder">GC</div>
+      {% endif %}
+      <button class="collapse-btn" id="collapseBtn" title="Collapse/Expand">☰</button>
+    </div>
+    <nav class="menu">
+      <a class="item" href="{{ url_for('views.dashboard') }}">📊 Dashboard</a>
+      <a class="item" href="{{ url_for('views.new_task') }}">➕ New Scan</a>
+      <a class="item" href="{{ url_for('views.analytics') }}">📈 Analytics</a>
+      <a class="item" href="{{ url_for('views.settings') }}">🎨 Theme</a>
+      <a class="item" href="{{ url_for('views.users') }}">👤 Users</a>
+      <form action="{{ url_for('auth.logout') }}" method="post"><button class="item danger" style="width:100%">🚪 Logout</button></form>
+    </nav>
+    <div class="sidebar-bottom">v3</div>
+  </aside>
+
+  <main class="content">
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="alert">{{ messages[0] }}</div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<script>
+const btn = document.getElementById('collapseBtn');
+btn.addEventListener('click', () => {
+  const root = document.documentElement;
+  const current = root.getAttribute('data-sidebar-collapsed') === 'true';
+  root.setAttribute('data-sidebar-collapsed', String(!current));
+  localStorage.setItem('sidebarCollapsed', String(!current));
+});
+const saved = localStorage.getItem('sidebarCollapsed');
+if (saved) document.documentElement.setAttribute('data-sidebar-collapsed', saved);
+</script>
+</body>
+</html>

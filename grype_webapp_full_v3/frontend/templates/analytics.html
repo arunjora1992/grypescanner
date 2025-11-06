@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card glass">
+  <h2>Kibana Analytics</h2>
+  {% if kibana_url %}
+    <iframe src="{{ kibana_url }}" class="kibana-frame"></iframe>
+  {% else %}
+    <div class="note">Set the Kibana embed URL in Settings to view dashboards here.</div>
+  {% endif %}
+</div>
+{% endblock %}

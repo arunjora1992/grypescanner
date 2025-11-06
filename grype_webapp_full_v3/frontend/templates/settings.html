@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card glass">
+  <h2>Theme, Branding & Integrations</h2>
+  <form method="post" enctype="multipart/form-data">
+    <div class="row">
+      <div class="col">
+        <label>Background Color</label>
+        <input name="bg_color" value="{{ settings.bg_color }}" placeholder="#0b1220">
+      </div>
+      <div class="col">
+        <label>Logo (PNG/JPG)</label>
+        <input type="file" name="logo">
+      </div>
+    </div>
+    <label>Kibana Embed URL (optional)</label>
+    <input name="kibana_url" value="{{ settings.kibana_url or '' }}" placeholder="http://localhost:5601/app/dashboards#/view/...">
+    <button class="btn" type="submit">Save</button>
+  </form>
+  <div class="note">Paste a Kibana dashboard share URL to see it under Analytics.</div>
+</div>
+{% endblock %}

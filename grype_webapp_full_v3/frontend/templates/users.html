@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card glass">
+  <h2>User Management</h2>
+  <form method="post" action="{{ url_for('views.users') }}" class="row">
+    <div class="col"><input name="username" placeholder="username" required></div>
+    <div class="col"><input name="password" type="password" placeholder="password" required></div>
+    <div class="col">
+      <select name="role">
+        <option value="user">user</option>
+        <option value="admin">admin</option>
+      </select>
+    </div>
+    <div class="col"><button class="btn" type="submit">Create</button></div>
+  </form>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr><th>User</th><th>Role</th><th>Created</th><th class="right">Action</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.username }}</td><td>{{ u.role }}</td><td class="muted">{{ u.created_at_h }}</td>
+          <td class="right">
+            <form method="post" action="{{ url_for('views.users_delete') }}" onsubmit="return confirm('Delete user {{u.username}}?')">
+              <input type="hidden" name="username" value="{{ u.username }}">
+              <button class="btn danger" {% if u.username == current_user.id %}disabled{% endif %}>Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

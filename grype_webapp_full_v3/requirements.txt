@@ -1,0 +1,13 @@
+Flask==3.0.3
+Flask-Login==0.6.3
+Werkzeug==3.0.2
+Jinja2==3.1.4
+itsdangerous==2.2.0
+click==8.1.7
+celery==5.3.6
+redis==5.0.7
+paramiko==3.4.0
+pandas==2.2.2
+gunicorn==21.2.0
+psycopg2-binary==2.9.9
+elasticsearch==8.12.1
